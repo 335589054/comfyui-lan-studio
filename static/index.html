@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ComfyUI 局域网工作台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">✦</div>
+      <div class="brand-text">
+        <h1>ComfyUI 工作台</h1>
+        <span class="status-pill" id="statusPill">
+          <i class="status-dot" id="statusDot"></i>
+          <span id="statusText">连接中…</span>
+        </span>
+      </div>
+    </div>
+
+    <nav class="nav-desktop" aria-label="主导航">
+      <button class="nav-tab active" data-tab="txt2img">🎨 文生图</button>
+      <button class="nav-tab" data-tab="inpaint">🖌️ 局部重绘</button>
+      <button class="nav-tab" data-tab="history">🗂️ 生图历史</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="btn btn-danger btn-sm hidden" id="cancelBtn" title="停止当前生成">⏹ 停止</button>
+      <span class="vram-badge hidden" id="vramBadge"></span>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="main-container">
+    <!-- ==================== TAB 1: TXT2IMG ==================== -->
+    <section class="tab-panel active" id="panel-txt2img">
+      <div class="studio-grid">
+        <!-- Left: Controls -->
+        <div class="card controls-card">
+          <!-- One-Click Style Recipes -->
+          <div class="field-group">
+            <label class="field-label">快捷画风配方</label>
+            <div class="recipe-grid" id="recipeGrid"></div>
+          </div>
+
+          <!-- Model & Quality Boost -->
+          <div class="field-group">
+            <label class="field-label" for="t2iModel">基础模型</label>
+            <select id="t2iModel" class="input"></select>
+            <div class="field-hint" id="t2iModelNote"></div>
+          </div>
+
+          <!-- Prompt -->
+          <div class="field-group">
+            <div class="label-row">
+              <label class="field-label" for="t2iPrompt">正向提示词</label>
+              <label class="toggle-chip">
+                <input type="checkbox" id="t2iQuality" checked />
+                <span>自动附加质量词</span>
+              </label>
+            </div>
+            <textarea id="t2iPrompt" class="input textarea" rows="4"
+              placeholder="描述画面内容，例如：1girl, pink short hair, white ribbon, navy sailor uniform, pink knit cardigan, standing on wooden balcony overlooking sunset city, cherry blossom petals…"></textarea>
+            <div class="trigger-row" id="t2iTriggerRow"></div>
+          </div>
+
+          <!-- Output Folder -->
+          <div class="field-group">
+            <div class="label-row">
+              <label class="field-label" for="t2iFolder">保存文件夹 (output/…)</label>
+              <button type="button" class="link-btn" id="t2iNewFolderBtn">+ 新建文件夹</button>
+            </div>
+            <select id="t2iFolder" class="input"></select>
+          </div>
+
+          <!-- LoRA Stack -->
+          <div class="field-group">
+            <div class="label-row">
+              <label class="field-label">LoRA 混搭</label>
+              <div class="inline-actions">
+                <label class="toggle-chip subtle">
+                  <input type="checkbox" id="t2iShowAllLoras" />
+                  <span>显示全部</span>
+                </label>
+                <button type="button" class="btn btn-ghost btn-xs" id="t2iAddLoraBtn">+ 添加 LoRA</button>
+              </div>
+            </div>
+            <div class="lora-list" id="t2iLoraList"></div>
+          </div>
+
+          <!-- Parameters Accordion -->
+          <details class="accordion" open>
+            <summary>生成参数与分辨率</summary>
+            <div class="accordion-body">
+              <div class="preset-chips" id="resPresetChips">
+                <button type="button" class="chip" data-w="832" data-h="1216">竖图 832×1216</button>
+                <button type="button" class="chip" data-w="1024" data-h="1024">方图 1024×1024</button>
+                <button type="button" class="chip" data-w="1216" data-h="832">横图 1216×832</button>
+                <button type="button" class="chip" data-w="1344" data-h="768">壁纸 1344×768</button>
+              </div>
+              <div class="param-grid">
+                <div>
+                  <label class="mini-label">宽度</label>
+                  <input type="number" id="t2iWidth" class="input input-sm" value="832" step="16" min="256" max="2048" />
+                </div>
+                <div>
+                  <label class="mini-label">高度</label>
+                  <input type="number" id="t2iHeight" class="input input-sm" value="1216" step="16" min="256" max="2048" />
+                </div>
+                <div>
+                  <label class="mini-label">步数 Steps</label>
+                  <input type="number" id="t2iSteps" class="input input-sm" value="10" min="1" max="80" />
+                </div>
+                <div>
+                  <label class="mini-label">CFG</label>
+                  <input type="number" id="t2iCfg" class="input input-sm" value="1.2" step="0.1" min="0.5" max="20" />
+                </div>
+                <div>
+                  <label class="mini-label">采样器</label>
+                  <select id="t2iSampler" class="input input-sm">
+                    <option value="er_sde">er_sde</option>
+                    <option value="euler">euler</option>
+                    <option value="euler_ancestral">euler_ancestral</option>
+                    <option value="dpmpp_2m">dpmpp_2m</option>
+                    <option value="dpmpp_2m_sde">dpmpp_2m_sde</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="mini-label">调度器</label>
+                  <select id="t2iScheduler" class="input input-sm">
+                    <option value="simple">simple</option>
+                    <option value="normal">normal</option>
+                    <option value="karras">karras</option>
+                    <option value="beta">beta</option>
+                    <option value="sgm_uniform">sgm_uniform</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="mini-label">Seed (-1 随机)</label>
+                  <input type="number" id="t2iSeed" class="input input-sm" value="-1" />
+                </div>
+                <div>
+                  <label class="mini-label">张数 Batch</label>
+                  <input type="number" id="t2iBatch" class="input input-sm" value="1" min="1" max="4" />
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <!-- Negative Prompt -->
+          <details class="accordion">
+            <summary>负向提示词 (留空则使用默认质量负词)</summary>
+            <div class="accordion-body">
+              <textarea id="t2iNegative" class="input textarea" rows="2" placeholder="可选，留空自动应用对应模型的默认负向词"></textarea>
+            </div>
+          </details>
+
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="t2iGenerateBtn">
+            ✨ 开始生成
+          </button>
+        </div>
+
+        <!-- Right: Result Stage -->
+        <div class="card stage-card">
+          <div class="progress-wrap hidden" id="t2iProgressWrap">
+            <div class="progress-meta">
+              <span id="t2iProgressText">准备中…</span>
+              <span id="t2iProgressPct">0%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="t2iProgressFill"></div></div>
+          </div>
+
+          <div class="stage-empty" id="t2iStageEmpty">
+            <div class="empty-icon">🖼️</div>
+            <p>生成的图片将在这里显示</p>
+            <small>支持一键发送到局部重绘、2x/4x 高清放大与原图下载</small>
+          </div>
+
+          <div class="result-gallery" id="t2iResultGallery"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: INPAINT ==================== -->
+    <section class="tab-panel" id="panel-inpaint">
+      <div class="studio-grid inpaint-layout">
+        <!-- Left: Canvas Workspace -->
+        <div class="card canvas-card">
+          <div class="canvas-toolbar">
+            <label class="btn btn-secondary btn-sm file-btn">
+              📁 上传图片
+              <input type="file" id="inpFileInput" accept="image/*" hidden />
+            </label>
+            <div class="brush-control">
+              <span>画笔</span>
+              <input type="range" id="inpBrushSize" min="6" max="120" value="36" />
+              <span id="inpBrushVal">36</span>
+            </div>
+            <div class="tool-buttons">
+              <button type="button" class="btn btn-ghost btn-sm active" id="inpDrawBtn" title="涂抹重绘区域">🖌️ 涂抹</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="inpEraseBtn" title="擦除遮罩">🧽 橡皮</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="inpUndoBtn" title="撤销上一笔">↩ 撤销</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="inpInvertBtn" title="反选遮罩">⇆ 反选</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="inpClearBtn" title="清空遮罩">🗑 清空</button>
+            </div>
+          </div>
+
+          <div class="canvas-viewport" id="inpViewport">
+            <div class="stage-empty" id="inpEmptyHint">
+              <div class="empty-icon">🖌️</div>
+              <p>上传一张图片，或从「文生图 / 生图历史」发送到此处</p>
+              <small>在需要修改的部位涂抹红色遮罩（支持鼠标与手机触控）</small>
+            </div>
+            <div class="canvas-stack hidden" id="inpCanvasStack">
+              <canvas id="inpBaseCanvas"></canvas>
+              <canvas id="inpMaskCanvas"></canvas>
+            </div>
+          </div>
+
+          <!-- Before / After Compare Result -->
+          <div class="compare-section hidden" id="inpResultSection">
+            <div class="label-row">
+              <h3 class="section-subtitle">重绘对比（拖动滑块查看前后差异）</h3>
+              <div class="inline-actions">
+                <button type="button" class="btn btn-secondary btn-sm" id="inpUseResultBtn">↺ 以结果为底图继续修</button>
+                <button type="button" class="btn btn-secondary btn-sm" id="inpUpscaleResultBtn">🔍 2x 放大</button>
+                <a class="btn btn-primary btn-sm" id="inpDownloadResultBtn" download>⬇ 下载</a>
+              </div>
+            </div>
+            <div class="compare-box" id="inpCompareBox">
+              <img id="inpBeforeImg" alt="原图" />
+              <div class="compare-after-wrap" id="inpAfterWrap">
+                <img id="inpAfterImg" alt="重绘结果" />
+              </div>
+              <input type="range" class="compare-slider" id="inpCompareSlider" min="0" max="100" value="50" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Inpaint Controls -->
+        <div class="card controls-card">
+          <div class="field-group">
+            <label class="field-label">重绘任务类型（自动匹配工作流与参数）</label>
+            <div class="inpaint-preset-grid" id="inpPresetGrid"></div>
+            <div class="preset-desc-box" id="inpPresetDesc"></div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="inpModel">重绘模型（默认 Anima Turbo）</label>
+            <select id="inpModel" class="input"></select>
+            <div class="field-hint" id="inpEngineHint"></div>
+          </div>
+
+          <div class="field-group">
+            <div class="label-row">
+              <label class="field-label" for="inpPrompt">重绘内容提示词</label>
+              <label class="toggle-chip">
+                <input type="checkbox" id="inpQuality" checked />
+                <span>质量词</span>
+              </label>
+            </div>
+            <textarea id="inpPrompt" class="input textarea" rows="3"
+              placeholder="描述涂抹区域要变成什么样…"></textarea>
+            <button type="button" class="link-btn hidden" id="inpUseExampleBtn"></button>
+          </div>
+
+          <div class="field-group">
+            <div class="label-row">
+              <label class="field-label" for="inpFolder">保存文件夹 (output/…)</label>
+              <button type="button" class="link-btn" id="inpNewFolderBtn">+ 新建文件夹</button>
+            </div>
+            <select id="inpFolder" class="input"></select>
+          </div>
+
+          <!-- LoRA Stack for Inpaint -->
+          <div class="field-group">
+            <div class="label-row">
+              <label class="field-label">LoRA（可选）</label>
+              <button type="button" class="btn btn-ghost btn-xs" id="inpAddLoraBtn">+ 添加 LoRA</button>
+            </div>
+            <div class="lora-list" id="inpLoraList"></div>
+          </div>
+
+          <details class="accordion">
+            <summary>高级重绘参数（已由任务类型自动设置）</summary>
+            <div class="accordion-body">
+              <div class="param-grid">
+                <div>
+                  <label class="mini-label">重绘幅度 Denoise</label>
+                  <input type="number" id="inpDenoise" class="input input-sm" value="0.78" step="0.02" min="0.05" max="1.0" />
+                </div>
+                <div>
+                  <label class="mini-label">遮罩外扩 (px)</label>
+                  <input type="number" id="inpGrow" class="input input-sm" value="12" min="0" max="64" />
+                </div>
+                <div>
+                  <label class="mini-label">遮罩羽化 (px)</label>
+                  <input type="number" id="inpFeather" class="input input-sm" value="16" min="0" max="64" />
+                </div>
+                <div>
+                  <label class="mini-label">LLLite 引导强度</label>
+                  <input type="number" id="inpLlliteStr" class="input input-sm" value="0.80" step="0.05" min="0" max="2.0" />
+                </div>
+                <div>
+                  <label class="mini-label">LLLite 结束时机</label>
+                  <input type="number" id="inpLlliteEnd" class="input input-sm" value="0.80" step="0.05" min="0.1" max="1.0" />
+                </div>
+                <div>
+                  <label class="mini-label">步数 Steps</label>
+                  <input type="number" id="inpSteps" class="input input-sm" value="10" min="8" max="60" />
+                </div>
+                <div>
+                  <label class="mini-label">CFG</label>
+                  <input type="number" id="inpCfg" class="input input-sm" value="1.2" step="0.1" min="0.5" max="20" />
+                </div>
+                <div>
+                  <label class="mini-label">Seed (-1 随机)</label>
+                  <input type="number" id="inpSeed" class="input input-sm" value="-1" />
+                </div>
+              </div>
+              <div class="field-group" style="margin-top:10px;margin-bottom:0;">
+                <label class="mini-label">负向提示词（留空则自动使用预设修复负词）</label>
+                <textarea id="inpNegative" class="input textarea" rows="2" placeholder="可选"></textarea>
+              </div>
+            </div>
+          </details>
+
+          <div class="progress-wrap hidden" id="inpProgressWrap">
+            <div class="progress-meta">
+              <span id="inpProgressText">重绘中…</span>
+              <span id="inpProgressPct">0%</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="inpProgressFill"></div></div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="inpRunBtn">
+            🖌️ 开始局部重绘
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: HISTORY ==================== -->
+    <section class="tab-panel" id="panel-history">
+      <div class="card history-toolbar">
+        <div class="folder-tabs" id="histFolderTabs"></div>
+        <div class="inline-actions">
+          <select id="histUpscaleModel" class="input input-sm" title="默认高清放大模型"></select>
+          <button type="button" class="btn btn-secondary btn-sm" id="histNewFolderBtn">+ 新建文件夹</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="histRefreshBtn">↻ 刷新</button>
+        </div>
+      </div>
+      <div class="history-grid" id="historyGrid"></div>
+      <div class="stage-empty hidden" id="histEmpty">
+        <div class="empty-icon">📭</div>
+        <p>该文件夹暂时还没有图片</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="nav-mobile" aria-label="移动端导航">
+    <button class="nav-tab active" data-tab="txt2img"><span>🎨</span><small>文生图</small></button>
+    <button class="nav-tab" data-tab="inpaint"><span>🖌️</span><small>局部重绘</small></button>
+    <button class="nav-tab" data-tab="history"><span>🗂️</span><small>历史</small></button>
+  </nav>
+
+  <!-- Lightbox Modal -->
+  <div class="modal hidden" id="lightboxModal" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="lightboxCloseBg"></div>
+    <div class="modal-card">
+      <button type="button" class="modal-close" id="lightboxCloseBtn" aria-label="关闭">✕</button>
+      <div class="lightbox-body">
+        <div class="lightbox-img-wrap">
+          <img id="lbImg" alt="预览" />
+        </div>
+        <div class="lightbox-side">
+          <h3 id="lbTitle"></h3>
+          <div class="lb-meta" id="lbMeta"></div>
+          <div class="lb-actions">
+            <button type="button" class="btn btn-primary btn-block" id="lbToInpaintBtn">🖌️ 发送到局部重绘</button>
+            <div class="btn-row">
+              <button type="button" class="btn btn-secondary" id="lbUpscale2Btn">🔍 2x 放大</button>
+              <button type="button" class="btn btn-secondary" id="lbUpscale4Btn">🔍 4x 放大</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-block" id="lbReuseBtn">↩ 复用到文生图</button>
+            <a class="btn btn-ghost btn-block" id="lbDownloadBtn" download>⬇ 下载原图</a>
+            <button type="button" class="btn btn-danger-ghost btn-block" id="lbDeleteBtn">🗑 删除图片</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

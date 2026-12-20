@@ -1,0 +1,25 @@
+# Local runtime config & generated images
+config.json
+output/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Downloads, logs & model weights
+*.part
+*.log
+*.safetensors
+*.ckpt
+*.pth
+*.pt
+*.bin
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

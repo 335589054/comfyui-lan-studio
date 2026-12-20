@@ -1,0 +1,9 @@
+{
+  "comfy_root": "",
+  "comfy_python": "",
+  "models_dir": "",
+  "extra_model_paths": "",
+  "comfy_port": 8188,
+  "web_port": 7880,
+  "hf_endpoint": "https://hf-mirror.com"
+}
